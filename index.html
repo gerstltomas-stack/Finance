@@ -240,18 +240,49 @@ function statTab(){
   ${tr('Nejvyšší majetek',kc(sum(max))+'<br>'+day(max.d))}${tr('Změna majetku za měsíc',sign(month))}
   ${left?tr('Další meta '+kc(goal),'asi za '+left+' měs.'):''}</table></section>`;
 }
+const SEC={filter:'Filtr období',trend:'Vývoj a predikce',pie:'Rozložení účtů (koláč)',cards:'Karty účtů'};
+const COL={teal:['Zelená','#0b7a75','#4cc3b8'],blue:['Modrá','#2f5fb3','#8db4ff'],violet:['Fialová','#6b4aa8','#bda4f0'],orange:['Oranžová','#b4530f','#f0a060']};
+const CFG='mojefinance-cfg';
+let cfg={mode:'auto',color:'teal',order:Object.keys(SEC),hidden:[]};
+try{
+  const c=JSON.parse(localStorage.getItem(CFG));
+  if(c){
+    if(['auto','light','dark'].includes(c.mode))cfg.mode=c.mode;
+    if(Object.hasOwn(COL,c.color))cfg.color=c.color;
+    const o=(c.order||[]).filter(k=>Object.hasOwn(SEC,k));
+    cfg.order=[...new Set([...o,...cfg.order])];cfg.hidden=(c.hidden||[]).filter(k=>Object.hasOwn(SEC,k));
+  }
+}catch(e){}
+const darkQ=window.matchMedia?.('(prefers-color-scheme: dark)');
+function theme(){
+  const r=document.documentElement,dark=cfg.mode==='dark'||cfg.mode==='auto'&&darkQ?.matches;
+  if(cfg.mode==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',cfg.mode);
+  r.style.setProperty('--acc',COL[cfg.color][dark?2:1]);
+  r.style.setProperty('--fc',COL[cfg.color==='orange'?'blue':'orange'][dark?2:1]);
+}
+function saveCfg(){theme();try{localStorage.setItem(CFG,JSON.stringify(cfg))}catch(e){msg='Nastavení se nepodařilo uložit.'}}
+theme();darkQ?.addEventListener?.('change',theme);
+function settings(){
+  const opt=(k,t)=>`<label class="row" style="min-height:44px"><span style="flex:1">${t}</span><input type="radio" name="mode" value="${k}" ${cfg.mode===k?'checked':''} style="flex:none"></label>`;
+  return `<div class="row"><h2 style="flex:1;margin:0">Nastavení</h2><button data-t="home" aria-label="Zavřít">✕</button></div>
+  <section><h2>Vzhled</h2>${opt('auto','Podle telefonu')}${opt('light','Světlý')}${opt('dark','Tmavý')}<p>Barva: ${COL[cfg.color][0]}</p><div class="row">${Object.entries(COL).map(([k,c])=>`<button data-c="${k}" aria-label="${c[0]}" aria-pressed="${cfg.color===k}" style="width:48px;height:48px;border-radius:24px;background:${c[1]};border:3px solid ${cfg.color===k?'var(--ink)':c[1]}"></button>`).join('')}</div></section>
+  <section><h2>Sekce na Přehledu</h2>${cfg.order.map((k,i)=>`<div class="row"><label style="min-height:44px;display:flex;align-items:center;gap:10px;flex:1"><input type="checkbox" data-sec="${k}" ${cfg.hidden.includes(k)?'':'checked'}>${SEC[k]}</label><button data-up="${k}" aria-label="Posunout nahoru: ${SEC[k]}" ${i?'':'disabled style="opacity:.35"'}>↑</button><button data-dn="${k}" aria-label="Posunout dolů: ${SEC[k]}" ${i<cfg.order.length-1?'':'disabled style="opacity:.35"'}>↓</button></div>`).join('')}<p>Celkový majetek se zobrazuje vždy.</p></section>`;
+}
 function home(){
-  if(!data.length)return `<section><h2>Zatím tu nic není</h2><p>Zadejte zůstatky na účtech k libovolnému datu.</p><button class="pri" data-t="add">Zadat první zůstatky</button></section>`;
+  const head=`<div class="row"><h2 style="flex:1;margin:0">Přehled</h2><button data-t="set" aria-label="Nastavení" style="font-size:1.4rem;line-height:1">⚙︎</button></div>`;
+  if(!data.length)return head+`<section><h2>Zatím tu nic není</h2><p>Zadejte zůstatky na účtech k libovolnému datu.</p><button class="pri" data-t="add">Zadat první zůstatky</button></section>`;
+  const was=per;if(cfg.hidden.includes('filter'))per=0;
   const l=data.at(-1),list=view(),ch=sum(l)-sum(list[0]);
   const pos=Object.values(l.b).reduce((a,v)=>a+Math.max(v,0),0)||1;
   const int=Object.keys(l.b).filter(earns).reduce((a,n)=>a+stats(n).int,0);
-  return `${filter()}<section><p>Celkem k ${day(l.d)}</p><h1>${kc(sum(l))}</h1>
-  ${list.length>1?`<p class="${ch<0?'neg':''}">${sign(ch)} od ${day(list[0].d)}</p><p>Z toho úrok a výnosy: ${sign(int)}</p>`:''}</section>
-  ${trend(points(list),Object.keys(l.b))}
-  ${pie(l)}
-  ${Object.entries(l.b).sort((a,b)=>b[1]-a[1]).map(([n,v])=>{const o=stats(n);return `<button class="acc" data-a="${esc(n)}"><span><b>${esc(n)}</b><b class="${v<0?'neg':''}">${kc(v)}</b></span>
+  const parts_={filter,trend:()=>trend(points(list),Object.keys(l.b)),pie:()=>pie(l),
+  cards:()=>Object.entries(l.b).sort((a,b)=>b[1]-a[1]).map(([n,v])=>{const o=stats(n);return `<button class="acc" data-a="${esc(n)}"><span><b>${esc(n)}</b><b class="${v<0?'neg':''}">${kc(v)}</b></span>
   <span><small>${TYPES[type(n)]}, ${Math.round(Math.max(v,0)/pos*100)} % majetku</small><small>${o.ch===null?'':sign(o.ch)}</small></span>
-  ${earns(n)&&o.n?`<span><small>Úrok ${sign(o.int)}</small><small>${o.rate}</small></span>`:''}<i class="bar" style="width:${Math.max(v,0)/pos*100}%"></i></button>`}).join('')}`;
+  ${earns(n)&&o.n?`<span><small>Úrok ${sign(o.int)}</small><small>${o.rate}</small></span>`:''}<i class="bar" style="width:${Math.max(v,0)/pos*100}%"></i></button>`}).join('')};
+  const html=head+`<section><p>Celkem k ${day(l.d)}</p><h1>${kc(sum(l))}</h1>
+  ${list.length>1?`<p class="${ch<0?'neg':''}">${sign(ch)} od ${day(list[0].d)}</p><p>Z toho úrok a výnosy: ${sign(int)}</p>`:''}</section>`
+  +cfg.order.filter(k=>!cfg.hidden.includes(k)).map(k=>parts_[k]()).join('');
+  per=was;return html;
 }
 function bars(m,e){
   const p=m.filter(x=>x.int!==null).slice(-8);if(!p.length)return '';
@@ -259,7 +290,7 @@ function bars(m,e){
   const r=(v,x,c,t)=>`<rect data-v="${t}" x="${x}" y="${v>0?70-v/max*60:70}" width="${w*.35}" height="${Math.abs(v)/max*60}" fill="var(${c})"/>`;
   return `<section><h2>${e?'Vklady a úroky':'Vklady'} po obdobích</h2><svg viewBox="0 0 340 145" role="img" aria-label="Vklady po obdobích"><line x1="8" x2="332" y1="70" y2="70" stroke="var(--line)"/>
   ${p.map((x,i)=>r(x.dep,8+i*w+w*.12,'--acc',day(x.d)+': vklad '+kc(x.dep))+(e?r(x.int,8+i*w+w*.5,'--fc',day(x.d)+': úrok '+kc(x.int)):'')).join('')}<text x="8" y="142">${day(p[0].d)}</text><text x="332" y="142" text-anchor="end">${day(p.at(-1).d)}</text></svg>
-  <p>Zelená: vklady${e?', oranžová: úrok':''}. Největší sloupec ${kc(max)}.</p></section>`;
+  <p><span style="color:var(--acc)">●</span> Vklady${e?' <span style="color:var(--fc)">●</span> Úrok':''}. Největší sloupec ${kc(max)}.</p></section>`;
 }
 function detail(){
   const list=view(),m=moves(sel,list),last=moves(sel,data).at(-1);
@@ -308,15 +339,15 @@ function add(){
   return `<section><h2>Zůstatky k datu</h2><div class="row"><label for="d">Datum</label><input id="d" type="date" value="${draft.d}"></div>
   ${draft.rows.map((r,i)=>`<div class="row"><label>${esc(r[0])}</label><button data-x="${i}" aria-label="Odebrat účet">✕</button></div><div class="row"><input data-i="${i}" data-k="1" inputmode="decimal" placeholder="Aktuální stav" aria-label="Aktuální stav, ${esc(r[0])}" value="${esc(r[1])}"><input data-i="${i}" data-k="2" inputmode="decimal" placeholder="Vklad" aria-label="Vklad, ${esc(r[0])}" value="${esc(r[2])}"></div>`).join('')}
   <div class="row"><input id="n" placeholder="Nový účet" style="flex:1"><button id="na">Přidat účet</button></div>
-  <p>Vklad = kolik jste přidali od minulého záznamu (výběr s minusem). Stav už vklad obsahuje. Dluhy zadávejte s minusem.</p><button class="pri" id="save">Uložit zůstatky</button></section>`;
+  <p>Vklad = kolik jste přidali od minulého záznamu (výběr s minusem). Stav už vklad obsahuje. Dluhy zadávejte s minusem.</p><button class="pri" id="save">Uložit zůstatky</button><button data-t="hist" style="width:100%;margin-top:8px">Zavřít</button></section>`;
 }
 function hist(){
   return `<section><h2>Historie</h2>${data.length?`<table>${[...data].reverse().map(e=>`<tr><td>${day(e.d)}<br>${kc(sum(e))}</td><td><button data-e="${e.d}">Upravit</button> <button data-del="${e.d}">${ask===e.d?'Opravdu smazat?':'Smazat'}</button></td></tr>`).join('')}</table>`:'<p>Uložené záznamy se objeví tady.</p>'}</section>`;
 }
 function render(){
   if(!ready)return;
-  $('#app').innerHTML=(msg?`<section class="neg">${esc(msg)}</section>`:'')+(tab==='home'?migration()+home():tab==='acc'?detail():tab==='stat'?statTab():tab==='add'?add():hist()+backup());
-  $('#nav').innerHTML=[['home','Přehled'],['add','Zadat'],['stat','Statistiky'],['hist','Historie']].map(([k,n])=>`<button data-t="${k}" aria-current="${tab===k||tab==='acc'&&k==='home'}">${n}</button>`).join('');
+  $('#app').innerHTML=(msg?`<section class="neg">${esc(msg)}</section>`:'')+(tab==='home'?migration()+home():tab==='set'?settings():tab==='acc'?detail():tab==='stat'?statTab():tab==='add'?add()+hist()+backup():'<button class="pri" data-t="add" style="margin-bottom:12px">+ Nový záznam</button>'+hist()+backup());
+  $('#nav').innerHTML=[['home','Přehled'],['stat','Statistiky'],['hist','Historie']].map(([k,n])=>`<button data-t="${k}" aria-current="${tab===k||tab==='add'&&k==='hist'||(tab==='acc'||tab==='set')&&k==='home'}">${n}</button>`).join('');
 }
 
 async function save(){
@@ -332,7 +363,7 @@ async function save(){
   try{
     if(col)await col.doc(d).set({b,v,t});
     data=data.filter(e=>e.d!==d).concat({d,b,v,t});sort();if(!col)keep();
-    tab='home';render();
+    tab='hist';render();scrollTo(0,0);
   }catch(e){msg='Uložení se nezdařilo, zkuste to znovu.';render()}
 }
 
@@ -346,11 +377,13 @@ document.addEventListener('change',e=>{if(e.target.id==='ty')setType(e.target.va
 document.addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t||!ready)return;
   const s=t.dataset;msg='';
-  if(s.t){if(history.state?.acc)history.back();tab=s.t;ask='';if(tab==='add')newDraft()}
+  if(s.t){if(history.state?.acc)history.back();tab=s.t;if(tab==='set'){history.pushState({acc:1},'');scrollTo(0,0)}ask='';if(tab==='add')newDraft()}
   else if(s.a!==undefined){sel=s.a;tab='acc';history.pushState({acc:1},'');scrollTo(0,0)}
+  else if(s.c){cfg.color=s.c;saveCfg()}
+  else if(s.up||s.dn){const a=cfg.order,i=a.indexOf(s.up||s.dn),j=i+(s.up?-1:1);if(a[j]){[a[i],a[j]]=[a[j],a[i]];saveCfg()}}
   else if(s.g!==undefined)parts=s.g==='1';
   else if(s.p!==undefined)per=+s.p;
-  else if(s.e){newDraft(data.find(x=>x.d===s.e));tab='add'}
+  else if(s.e){newDraft(data.find(x=>x.d===s.e));tab='add';scrollTo(0,0)}
   else if(s.x)draft.rows.splice(+s.x,1);
   else if(t.id==='na'){const n=$('#n').value.trim();if(n&&!draft.rows.some(r=>r[0]===n))draft.rows.push([n,'',''])}
   else if(t.id==='mig'){if(arm!=='mig')arm='mig';else{arm='';t.disabled=true;return migrate()}}
@@ -370,15 +403,15 @@ document.addEventListener('click',async e=>{
   render();
 });
 let dirty=false,from=null;
-window.addEventListener('popstate',()=>{if(tab==='acc'){tab='home';msg='';render()}});
+window.addEventListener('popstate',()=>{if(tab==='acc'||tab==='set'){tab='home';msg='';render()}});
 document.addEventListener('touchstart',e=>{from=e.touches.length===1&&!e.target.closest('input,select,textarea,nav')?[e.touches[0].clientX,e.touches[0].clientY]:null},{passive:true});
 document.addEventListener('touchend',e=>{
   if(!from||!ready)return;
   const dx=e.changedTouches[0].clientX-from[0],dy=e.changedTouches[0].clientY-from[1];from=null;
   if(Math.abs(dx)<70||Math.abs(dx)<2*Math.abs(dy))return;
-  if(tab==='acc'){if(dx>0)history.back();return}
+  if(tab==='acc'||tab==='set'){if(dx>0)history.back();return}
   if(tab==='add'&&dirty)return;
-  const order=['home','add','stat','hist'],next=order[order.indexOf(tab)+(dx<0?1:-1)];
+  const order=['home','stat','hist'],next=order[order.indexOf(tab==='add'?'hist':tab)+(dx<0?1:-1)];
   if(!next)return;
   tab=next;msg='';ask='';arm='';if(tab==='add')newDraft();render();scrollTo(0,0);
 });
@@ -391,6 +424,13 @@ document.addEventListener('click',e=>{
   let out=svg.nextElementSibling;
   if(!out?.classList.contains('tip')){out=document.createElement('div');out.className='tip';out.setAttribute('role','status');svg.after(out)}
   out.textContent=hit.dataset.v;
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.name==='mode')cfg.mode=t.value;
+  else if(t.dataset.sec)cfg.hidden=t.checked?cfg.hidden.filter(k=>k!==t.dataset.sec):[...cfg.hidden,t.dataset.sec];
+  else return;
+  saveCfg();render();
 });
 start();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
