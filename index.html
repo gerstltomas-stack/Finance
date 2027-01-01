@@ -246,11 +246,10 @@ function statTab(){
 const SEC={filter:'Filtr období',trend:'Vývoj a predikce',pie:'Rozložení účtů (koláč)',cards:'Karty účtů'};
 const COL={black:['Černá','#1f1f1f','#e6e6e6','#111111','#fff'],darkgreen:['Tmavě zelená','#1b5e20','#81c784','#14461a','#fff'],beige:['Béžová','#7a6240','#dcc9a3','#e3d3b1','#1a1a1a'],brown:['Hnědá','#6d4428','#d2a27e','#5d3a22','#fff'],teal:['Zelená','#0b7a75','#4cc3b8','#0b7a75','#fff'],blue:['Modrá','#2f5fb3','#8db4ff','#2f5fb3','#fff'],violet:['Fialová','#6b4aa8','#bda4f0','#6b4aa8','#fff'],orange:['Oranžová','#a24a0b','#f0a060','#a24a0b','#fff'],yellow:['Žlutá','#806200','#ffd54a','#f5c400','#1a1a1a'],gray:['Šedá','#546066','#b6c2c8','#546066','#fff']};
 const CFG='mojefinance-cfg';
-let cfg={mode:'auto',color:'black',full:true,order:Object.keys(SEC),hidden:[]};
+let cfg={mode:'auto',color:'black',order:Object.keys(SEC),hidden:[]};
 try{
   const c=JSON.parse(localStorage.getItem(CFG));
   if(c){
-    if(c.full===false)cfg.full=false;
     if(['auto','light','dark'].includes(c.mode))cfg.mode=c.mode;
     if(Object.hasOwn(COL,c.color))cfg.color=c.color;
     const o=(c.order||[]).filter(k=>Object.hasOwn(SEC,k));
@@ -271,9 +270,8 @@ theme();darkQ?.addEventListener?.('change',theme);
 function settings(){
   const opt=(k,t)=>`<label class="row" style="min-height:44px"><span style="flex:1">${t}</span><input type="radio" name="mode" value="${k}" ${cfg.mode===k?'checked':''} style="flex:none"></label>`;
   return `<div class="row"><h2 style="flex:1;margin:0">Nastavení</h2><button data-t="home" aria-label="Zavřít">✕</button></div>
-  <section><h2>Vzhled</h2>${opt('auto','Podle telefonu')}${opt('light','Světlý')}${opt('dark','Tmavý')}<label class="row" style="min-height:44px"><span style="flex:1">Skrýt systémové lišty</span><input type="checkbox" name="full" ${cfg.full?'checked':''} style="flex:none"></label><p>Barva: ${COL[cfg.color][0]}</p><div class="row" style="flex-wrap:wrap">${Object.entries(COL).map(([k,c])=>`<button data-c="${k}" aria-label="${c[0]}" aria-pressed="${cfg.color===k}" style="width:48px;height:48px;border-radius:24px;background:${c[3]};border:3px solid ${cfg.color===k?'var(--ink)':'var(--line)'}"></button>`).join('')}</div></section>
-  <section><h2>Sekce na Přehledu</h2>${cfg.order.map((k,i)=>`<div class="row"><label style="min-height:44px;display:flex;align-items:center;gap:10px;flex:1"><input type="checkbox" data-sec="${k}" ${cfg.hidden.includes(k)?'':'checked'}>${SEC[k]}</label><button data-up="${k}" aria-label="Posunout nahoru: ${SEC[k]}" ${i?'':'disabled style="opacity:.35"'}>↑</button><button data-dn="${k}" aria-label="Posunout dolů: ${SEC[k]}" ${i<cfg.order.length-1?'':'disabled style="opacity:.35"'}>↓</button></div>`).join('')}<p>Celkový majetek se zobrazuje vždy.</p></section>
-  <p>Verze 12 · režim zobrazení: ${['fullscreen','standalone','minimal-ui','browser'].find(m=>window.matchMedia?.(`(display-mode: ${m})`).matches)||'neznámý'}</p>`;
+  <section><h2>Vzhled</h2>${opt('auto','Podle telefonu')}${opt('light','Světlý')}${opt('dark','Tmavý')}<p>Barva: ${COL[cfg.color][0]}</p><div class="row" style="flex-wrap:wrap">${Object.entries(COL).map(([k,c])=>`<button data-c="${k}" aria-label="${c[0]}" aria-pressed="${cfg.color===k}" style="width:48px;height:48px;border-radius:24px;background:${c[3]};border:3px solid ${cfg.color===k?'var(--ink)':'var(--line)'}"></button>`).join('')}</div></section>
+  <section><h2>Sekce na Přehledu</h2>${cfg.order.map((k,i)=>`<div class="row"><label style="min-height:44px;display:flex;align-items:center;gap:10px;flex:1"><input type="checkbox" data-sec="${k}" ${cfg.hidden.includes(k)?'':'checked'}>${SEC[k]}</label><button data-up="${k}" aria-label="Posunout nahoru: ${SEC[k]}" ${i?'':'disabled style="opacity:.35"'}>↑</button><button data-dn="${k}" aria-label="Posunout dolů: ${SEC[k]}" ${i<cfg.order.length-1?'':'disabled style="opacity:.35"'}>↓</button></div>`).join('')}<p>Celkový majetek se zobrazuje vždy.</p></section>`;
 }
 function home(){
   const head=`<div class="row"><h2 style="flex:1;margin:0">Přehled</h2><button data-t="set" aria-label="Nastavení" style="font-size:1.4rem;line-height:1">⚙︎</button></div>`;
@@ -435,15 +433,10 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.name==='mode')cfg.mode=t.value;
-  else if(t.name==='full'){cfg.full=t.checked;if(!t.checked&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})}
   else if(t.dataset.sec)cfg.hidden=t.checked?cfg.hidden.filter(k=>k!==t.dataset.sec):[...cfg.hidden,t.dataset.sec];
   else return;
   saveCfg();render();
 });
-document.addEventListener('click',e=>{
-  if(!cfg.full||document.fullscreenElement||e.target.name==='full')return;
-  document.documentElement.requestFullscreen?.({navigationUI:'hide'})?.catch(()=>{});
-},true);
 start();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
