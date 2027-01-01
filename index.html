@@ -38,6 +38,9 @@ svg text{fill:var(--mut);font-size:11px}
 svg [data-v]{cursor:pointer}
 .acc{display:block;width:100%;text-align:left;border:0;border-radius:14px;padding:14px;margin-bottom:10px}
 .acc span{display:flex;justify-content:space-between;gap:8px}.acc small{color:var(--mut)}.acc .bar{display:block}
+nav{background:var(--bar,#0b7a75);border-top:0}
+nav button,nav button[aria-current=true]{background:var(--bar,#0b7a75);color:var(--bar-ink,#fff)}
+nav button[aria-current=true]{box-shadow:inset 0 3px var(--bar-ink,#fff)}
 </style>
 </head>
 <body>
@@ -241,7 +244,7 @@ function statTab(){
   ${left?tr('Další meta '+kc(goal),'asi za '+left+' měs.'):''}</table></section>`;
 }
 const SEC={filter:'Filtr období',trend:'Vývoj a predikce',pie:'Rozložení účtů (koláč)',cards:'Karty účtů'};
-const COL={teal:['Zelená','#0b7a75','#4cc3b8'],blue:['Modrá','#2f5fb3','#8db4ff'],violet:['Fialová','#6b4aa8','#bda4f0'],orange:['Oranžová','#b4530f','#f0a060']};
+const COL={teal:['Zelená','#0b7a75','#4cc3b8','#0b7a75','#fff'],blue:['Modrá','#2f5fb3','#8db4ff','#2f5fb3','#fff'],violet:['Fialová','#6b4aa8','#bda4f0','#6b4aa8','#fff'],orange:['Oranžová','#a24a0b','#f0a060','#a24a0b','#fff'],yellow:['Žlutá','#806200','#ffd54a','#f5c400','#1a1a1a'],gray:['Šedá','#546066','#b6c2c8','#546066','#fff']};
 const CFG='mojefinance-cfg';
 let cfg={mode:'auto',color:'teal',order:Object.keys(SEC),hidden:[]};
 try{
@@ -258,14 +261,16 @@ function theme(){
   const r=document.documentElement,dark=cfg.mode==='dark'||cfg.mode==='auto'&&darkQ?.matches;
   if(cfg.mode==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',cfg.mode);
   r.style.setProperty('--acc',COL[cfg.color][dark?2:1]);
-  r.style.setProperty('--fc',COL[cfg.color==='orange'?'blue':'orange'][dark?2:1]);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute?.('content',COL[cfg.color][3]);
+  r.style.setProperty('--bar',COL[cfg.color][3]);r.style.setProperty('--bar-ink',COL[cfg.color][4]);
+  r.style.setProperty('--fc',COL[['orange','yellow'].includes(cfg.color)?'blue':'orange'][dark?2:1]);
 }
 function saveCfg(){theme();try{localStorage.setItem(CFG,JSON.stringify(cfg))}catch(e){msg='Nastavení se nepodařilo uložit.'}}
 theme();darkQ?.addEventListener?.('change',theme);
 function settings(){
   const opt=(k,t)=>`<label class="row" style="min-height:44px"><span style="flex:1">${t}</span><input type="radio" name="mode" value="${k}" ${cfg.mode===k?'checked':''} style="flex:none"></label>`;
   return `<div class="row"><h2 style="flex:1;margin:0">Nastavení</h2><button data-t="home" aria-label="Zavřít">✕</button></div>
-  <section><h2>Vzhled</h2>${opt('auto','Podle telefonu')}${opt('light','Světlý')}${opt('dark','Tmavý')}<p>Barva: ${COL[cfg.color][0]}</p><div class="row">${Object.entries(COL).map(([k,c])=>`<button data-c="${k}" aria-label="${c[0]}" aria-pressed="${cfg.color===k}" style="width:48px;height:48px;border-radius:24px;background:${c[1]};border:3px solid ${cfg.color===k?'var(--ink)':c[1]}"></button>`).join('')}</div></section>
+  <section><h2>Vzhled</h2>${opt('auto','Podle telefonu')}${opt('light','Světlý')}${opt('dark','Tmavý')}<p>Barva: ${COL[cfg.color][0]}</p><div class="row" style="flex-wrap:wrap">${Object.entries(COL).map(([k,c])=>`<button data-c="${k}" aria-label="${c[0]}" aria-pressed="${cfg.color===k}" style="width:48px;height:48px;border-radius:24px;background:${c[3]};border:3px solid ${cfg.color===k?'var(--ink)':c[3]}"></button>`).join('')}</div></section>
   <section><h2>Sekce na Přehledu</h2>${cfg.order.map((k,i)=>`<div class="row"><label style="min-height:44px;display:flex;align-items:center;gap:10px;flex:1"><input type="checkbox" data-sec="${k}" ${cfg.hidden.includes(k)?'':'checked'}>${SEC[k]}</label><button data-up="${k}" aria-label="Posunout nahoru: ${SEC[k]}" ${i?'':'disabled style="opacity:.35"'}>↑</button><button data-dn="${k}" aria-label="Posunout dolů: ${SEC[k]}" ${i<cfg.order.length-1?'':'disabled style="opacity:.35"'}>↓</button></div>`).join('')}<p>Celkový majetek se zobrazuje vždy.</p></section>`;
 }
 function home(){
