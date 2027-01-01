@@ -34,6 +34,8 @@ svg{width:100%;height:auto;display:block}
 svg text{fill:var(--mut);font-size:11px}
 .bar{height:8px;background:var(--acc);border-radius:4px;margin-top:4px}
 .neg{color:var(--neg)}
+.tip{font-weight:700;text-align:center;padding:6px 0}
+svg [data-v]{cursor:pointer}
 .acc{display:block;width:100%;text-align:left;border:0;border-radius:14px;padding:14px;margin-bottom:10px}
 .acc span{display:flex;justify-content:space-between;gap:8px}.acc small{color:var(--mut)}.acc .bar{display:block}
 </style>
@@ -149,7 +151,7 @@ function chart(pts,fut){
   const line=(l,c,d)=>`<polyline fill="none" stroke="var(${c})" stroke-width="3" ${d} points="${l.map(p=>X(p[0])+','+Y(p[1])).join(' ')}"/>`;
   const dt=t=>new Date(t).toLocaleDateString('cs-CZ',{month:'numeric',year:'numeric'});
   return `<svg viewBox="0 0 340 182" role="img" aria-label="Vývoj zůstatku"><text x="8" y="12">${kc(hi)}</text><text x="8" y="160">${kc(lo)}</text>
-  ${line(pts,'--acc','')}${fut.length?line(fut,'--fc','stroke-dasharray="6 5"'):''}${pts.map(p=>`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4" fill="var(--acc)"/>`).join('')}
+  ${line(pts,'--acc','')}${fut.length?line(fut,'--fc','stroke-dasharray="6 5"'):''}${pts.map(p=>`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4" fill="var(--acc)" data-v="${tipDate(p[0])}: ${kc(p[1])}"/>`).join('')}${fut.slice(1).map(p=>`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4" fill="transparent" data-v="Odhad ${tipDate(p[0])}: ${kc(p[1])}"/>`).join('')}
   <text x="8" y="178">${dt(a)}</text><text x="332" y="178" text-anchor="end">${dt(b)}</text></svg>`;
 }
 function split(names){
@@ -167,7 +169,7 @@ function split(names){
   const X=t=>8+(t-a)/(b-a)*324,Y=v=>150-(v-lo)/(hi-lo||1)*130;
   const line=(l,k,c,d)=>`<polyline fill="none" stroke="var(${c})" stroke-width="3" ${d} points="${l.map(x=>X(x[0])+','+Y(x[k])).join(' ')}"/>`;
   const both=(k,c)=>line(p,k,c,'')+line(fut,k,c,'stroke-dasharray="6 5"');
-  return `<svg viewBox="0 0 340 165" role="img" aria-label="Vklady a úroky s predikcí"><text x="8" y="12">${kc(hi)}</text><text x="8" y="163">${kc(lo)}</text>${both(1,'--acc')}${showInt?both(2,'--fc'):''}</svg>
+  return `<svg viewBox="0 0 340 165" role="img" aria-label="Vklady a úroky s predikcí"><text x="8" y="12">${kc(hi)}</text><text x="8" y="163">${kc(lo)}</text>${both(1,'--acc')}${showInt?both(2,'--fc'):''}${p.concat(fut.slice(1)).map((x,i)=>(showInt?[1,2]:[1]).map(k=>`<circle cx="${X(x[0])}" cy="${Y(x[k])}" r="4" fill="transparent" data-v="${i<p.length?'':'Odhad '}${tipDate(x[0])}: vklady ${kc(x[1])}${showInt?', úroky '+kc(x[2]):''}"/>`).join('')).join('')}</svg>
   <table><tr><th></th><th>Dosud</th><th>Za ${months} měs.</th></tr><tr><td style="color:var(--acc)">● Vklady</td><td>${kc(end[1])}</td><td>${kc(fut.at(-1)[1])}</td></tr>${showInt?`<tr><td style="color:var(--fc)">● Úroky</td><td>${kc(end[2])}</td><td>${kc(fut.at(-1)[2])}</td></tr>`:''}</table>
   <p>Součty od začátku zvoleného období, čárkovaně odhad se složeným úročením.</p>`;
 }
@@ -198,9 +200,21 @@ function perf(l){
 function lines(p,label){
   const ys=p.flatMap(x=>[x[1],x[2]]).concat(0),lo=Math.min(...ys),hi=Math.max(...ys),a=p[0][0],b=p.at(-1)[0];
   const X=t=>b===a?170:8+(t-a)/(b-a)*324,Y=v=>140-(v-lo)/(hi-lo||1)*120;
-  const one=(k,c)=>`<polyline fill="none" stroke="var(${c})" stroke-width="3" points="${p.map(x=>X(x[0])+','+Y(x[k])).join(' ')}"/>${p.map(x=>`<circle cx="${X(x[0])}" cy="${Y(x[k])}" r="3.5" fill="var(${c})"/>`).join('')}`;
+  const one=(k,c)=>`<polyline fill="none" stroke="var(${c})" stroke-width="3" points="${p.map(x=>X(x[0])+','+Y(x[k])).join(' ')}"/>${p.map(x=>`<circle cx="${X(x[0])}" cy="${Y(x[k])}" r="3.5" fill="var(${c})" data-v="${tipDate(x[0])}: vklad ${kc(x[1])}, úrok ${kc(x[2])}"/>`).join('')}`;
   const dt=t=>new Date(t).toLocaleDateString('cs-CZ');
   return `<svg viewBox="0 0 340 170" role="img" aria-label="${label}"><text x="8" y="12">${kc(hi)}</text><text x="8" y="153">${kc(lo)}</text>${one(1,'--acc')}${one(2,'--fc')}<text x="8" y="167">${dt(a)}</text><text x="332" y="167" text-anchor="end">${dt(b)}</text></svg><p><span style="color:var(--acc)">●</span> Vklad <span style="color:var(--fc)">●</span> Úrok</p>`;
+}
+function yoy(){
+  const years=[...new Set(data.map(e=>e.d.slice(0,4)))],names=[...new Set(data.flatMap(e=>Object.keys(e.b)))],flow={};
+  for(const n of names)for(const m of moves(n,data))if(m.int!==null){
+    const f=flow[m.d.slice(0,4)]||(flow[m.d.slice(0,4)]=[0,0]);f[0]+=m.dep;if(earns(n))f[1]+=m.int;
+  }
+  const all=years.map((y,i)=>{const end=data.filter(e=>e.d.startsWith(y)).at(-1);return {y,end,total:sum(end),dep:flow[y]?.[0]||0,int:flow[y]?.[1]||0}});
+  all.forEach((a,i)=>{const b=all[i-1];a.ch=b?a.total-b.total:null;a.pct=b&&b.total>0?Math.round(a.ch/b.total*100):null});
+  const c=all.slice(-3),row=(t,f)=>`<tr><td>${t}</td>${c.map(a=>`<td>${f(a)}</td>`).join('')}</tr>`;
+  return `<section><h2>Meziroční srovnání</h2><div style="overflow-x:auto"><table><tr><th></th>${c.map(a=>`<th>${a.y}</th>`).join('')}</tr>
+  ${row('Majetek',a=>kc(a.total))}${row('Změna',a=>a.ch===null?'–':sign(a.ch)+(a.pct===null?'':'<br>'+(a.pct>0?'+':'')+a.pct+' %'))}${row('Vklady',a=>sign(a.dep))}${row('Úroky',a=>sign(a.int))}</table></div>
+  <p>Majetek k poslednímu záznamu v roce (${c.map(a=>day(a.end.d)).join(', ')}). Vklad a úrok patří do roku, kdy byl zapsán. Neúplný rok není s celým přímo srovnatelný.</p></section>`;
 }
 function statTab(){
   const list=data.length?view():[],names=[...new Set(list.flatMap(e=>Object.keys(e.b)))],add={};
@@ -219,6 +233,7 @@ function statTab(){
   <section><h2>Poslední období (do ${day(last.d)})</h2><table>${tr('Vklad',sign(last.dep))}${tr('Úrok',sign(last.int))}</table></section>
   <section><h2>Vklad a úrok v čase</h2>${lines(rows.map(r=>[ms(r.d),r.dep,r.int]),'Vklad a úrok v čase')}<p>Každý bod je částka za období od předchozího záznamu.</p></section>
   <section><h2>Průměr za měsíc v čase</h2>${lines(avg,'Průměrný měsíční vklad a úrok')}<table>${tr('Průměrný vklad',sign(av[1]))}${tr('Průměrný úrok',sign(av[2]))}</table></section>
+  ${yoy()}
   <section><h2>Zajímavosti</h2><table>${tr('Vloženo celkem',sign(dep))}${tr('Úroky celkem',sign(int))}
   ${dep>0&&int>0?tr('Podíl úroků na přírůstku',Math.round(int/(dep+int)*100)+' %'):''}
   ${tr('Nejvyšší vklad',kc(top('dep').dep)+'<br>'+day(top('dep').d))}${tr('Nejvyšší úrok',kc(top('int').int)+'<br>'+day(top('int').d))}
@@ -241,9 +256,9 @@ function home(){
 function bars(m,e){
   const p=m.filter(x=>x.int!==null).slice(-8);if(!p.length)return '';
   const max=Math.max(1,...p.flatMap(x=>[Math.abs(x.dep),e?Math.abs(x.int):0])),w=324/p.length;
-  const r=(v,x,c)=>`<rect x="${x}" y="${v>0?70-v/max*60:70}" width="${w*.35}" height="${Math.abs(v)/max*60}" fill="var(${c})"/>`;
+  const r=(v,x,c,t)=>`<rect data-v="${t}" x="${x}" y="${v>0?70-v/max*60:70}" width="${w*.35}" height="${Math.abs(v)/max*60}" fill="var(${c})"/>`;
   return `<section><h2>${e?'Vklady a úroky':'Vklady'} po obdobích</h2><svg viewBox="0 0 340 145" role="img" aria-label="Vklady po obdobích"><line x1="8" x2="332" y1="70" y2="70" stroke="var(--line)"/>
-  ${p.map((x,i)=>r(x.dep,8+i*w+w*.12,'--acc')+(e?r(x.int,8+i*w+w*.5,'--fc'):'')).join('')}<text x="8" y="142">${day(p[0].d)}</text><text x="332" y="142" text-anchor="end">${day(p.at(-1).d)}</text></svg>
+  ${p.map((x,i)=>r(x.dep,8+i*w+w*.12,'--acc',day(x.d)+': vklad '+kc(x.dep))+(e?r(x.int,8+i*w+w*.5,'--fc',day(x.d)+': úrok '+kc(x.int)):'')).join('')}<text x="8" y="142">${day(p[0].d)}</text><text x="332" y="142" text-anchor="end">${day(p.at(-1).d)}</text></svg>
   <p>Zelená: vklady${e?', oranžová: úrok':''}. Největší sloupec ${kc(max)}.</p></section>`;
 }
 function detail(){
@@ -366,6 +381,16 @@ document.addEventListener('touchend',e=>{
   const order=['home','add','stat','hist'],next=order[order.indexOf(tab)+(dx<0?1:-1)];
   if(!next)return;
   tab=next;msg='';ask='';arm='';if(tab==='add')newDraft();render();scrollTo(0,0);
+});
+const tipDate=t=>new Date(t).toLocaleDateString('cs-CZ');
+document.addEventListener('click',e=>{
+  const svg=e.target.closest('svg');if(!svg)return;
+  const dist=el=>{const r=el.getBoundingClientRect();return Math.hypot(r.x+r.width/2-e.clientX,r.y+r.height/2-e.clientY)};
+  const pts=[...svg.querySelectorAll('[data-v]')];if(!pts.length)return;
+  const hit=pts.reduce((a,b)=>dist(b)<dist(a)?b:a);
+  let out=svg.nextElementSibling;
+  if(!out?.classList.contains('tip')){out=document.createElement('div');out.className='tip';out.setAttribute('role','status');svg.after(out)}
+  out.textContent=hit.dataset.v;
 });
 start();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
