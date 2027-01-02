@@ -219,6 +219,52 @@ function yoy(){
   ${row('Majetek',a=>kc(a.total))}${row('Změna',a=>a.ch===null?'–':sign(a.ch)+(a.pct===null?'':'<br>'+(a.pct>0?'+':'')+a.pct+' %'))}${row('Vklady',a=>sign(a.dep))}${row('Úroky',a=>sign(a.int))}</table></div>
   <p>Majetek k poslednímu záznamu v roce (${c.map(a=>day(a.end.d)).join(', ')}). Vklad a úrok patří do roku, kdy byl zapsán. Neúplný rok není s celým přímo srovnatelný.</p></section>`;
 }
+const GOALS='mojefinance-cile';
+let goals={exp:'',goal:'',date:''};
+try{goals={...goals,...JSON.parse(localStorage.getItem(GOALS))}}catch(e){}
+function extra(){
+  const last=data.at(-1),names=Object.keys(last.b),total=sum(last),end=ms(last.d);
+  const num=v=>Number(String(v).replace(/\s/g,'').replace(',','.'))||0,tr=(a,b)=>`<tr><td>${a}</td><td>${b}</td></tr>`;
+  let year=0,base=0;
+  for(const n of names.filter(earns)){
+    const m=moves(n,data).slice(1),w=m.reduce((a,x)=>a+x.w,0),bal=Math.max(last.b[n],0);
+    if(w>0){year+=bal*m.reduce((a,x)=>a+x.int,0)/w;base+=bal}
+  }
+  const rate=base?year/base:0;
+  let streak=0;for(let i=data.length-1;i>0&&sum(data[i])>sum(data[i-1]);i--)streak++;
+  const at=m=>data.filter(e=>ms(e.d)<=end-m*MO+3*864e5).at(-1);
+  const q=at(3),h=at(6),speed=(a,b)=>a&&b&&a!==b?(sum(b)-sum(a))/((ms(b.d)-ms(a.d))/MO):null;
+  const now=speed(q,last),before=speed(h,q);
+  const miles=[];let next=1e5;
+  for(const e of data)while(sum(e)>=next&&next<=1e9){miles.push([next,e.d]);next+=1e5}
+  const T={bezny:'--mut',sporici:'--acc',investice:'--fc',dluh:'--neg'};
+  const pts=data.map(e=>{const o={};for(const [n,v] of Object.entries(e.b))o[type(n)]=(o[type(n)]||0)+v;return [ms(e.d),o]});
+  const used=Object.keys(T).filter(k=>pts.some(x=>k in x[1]));
+  const ys=pts.flatMap(x=>used.map(k=>x[1][k]||0)).concat(0),lo=Math.min(...ys),hi=Math.max(...ys);
+  const X=t=>8+(t-pts[0][0])/(end-pts[0][0]||1)*324,Y=v=>140-(v-lo)/(hi-lo||1)*125;
+  const comp=`<svg viewBox="0 0 340 150" role="img" aria-label="Složení majetku v čase">${used.map(k=>`<polyline fill="none" stroke="var(${T[k]})" stroke-width="3" points="${pts.map(x=>X(x[0])+','+Y(x[1][k]||0)).join(' ')}"/>${pts.map(x=>`<circle cx="${X(x[0])}" cy="${Y(x[1][k]||0)}" r="3.5" fill="var(${T[k]})" data-v="${tipDate(x[0])}, ${TYPES[k]}: ${kc(x[1][k]||0)}"/>`).join('')}`).join('')}</svg><p>${used.map(k=>`<span style="color:var(${T[k]})">●</span> ${TYPES[k]}`).join(' ')}</p>`;
+  const exp=num(goals.exp),goal=num(goals.goal),cash=names.filter(n=>['bezny','sporici'].includes(type(n))).reduce((a,n)=>a+last.b[n],0);
+  let plan='';
+  if(goal>0){
+    if(total>=goal)plan=tr('Cíl','splněn');else{
+      const keep=months;months=600;const pr=project(names);
+      const k=pr?pr.findIndex(x=>x[1]>=goal):-1;
+      plan=tr('Cíle dosáhnete',k>0?new Date(pr[k][0]).toLocaleDateString('cs-CZ',{month:'numeric',year:'numeric'}):'současným tempem ne do 50 let');
+      const n=goals.date?Math.ceil((ms(goals.date)-end)/MO):0;
+      if(n>0&&pr){months=n;const gap=goal-project(names).at(-1)[1];plan+=tr('K termínu navíc měsíčně',gap>0?'asi '+kc(gap/n):'není potřeba')}
+      months=keep;
+    }
+  }
+  const field=(k,t,type_)=>`<div class="row"><label for="g-${k}">${t}</label><input id="g-${k}" data-goal="${k}" type="${type_}" ${type_==='text'?'inputmode="decimal"':''} value="${esc(goals[k])}"></div>`;
+  return `<section><h2>Váš majetek v číslech</h2><table>
+  ${tr('Úroky vám nesou',year?'asi '+kc(year/365)+' denně':'–')}${tr('Série růstu',streak+' záznamů po sobě')}
+  ${tr('Tempo za poslední 3 měsíce',now===null?'–':sign(now)+' / měs.')}${tr('Tempo předtím',before===null?'–':sign(before)+' / měs.')}
+  ${tr('Zdvojnásobení bez vkladů',rate>0?'asi za '+Math.round(Math.log(2)/Math.log(1+rate/12)/12)+' let':'–')}</table></section>
+  <section><h2>Milníky</h2>${miles.length?`<table>${miles.slice(-5).reverse().map(m=>tr(kc(m[0]),day(m[1]))).join('')}</table>`:'<p>První milník je 100 000 Kč.</p>'}</section>
+  <section><h2>Složení majetku v čase</h2>${comp}</section>
+  <section><h2>Rezerva a cíl</h2>${field('exp','Měsíční výdaje','text')}${field('goal','Cílová částka','text')}${field('date','Termín cíle','date')}
+  <table>${exp>0?tr('Rezerva vystačí na',(Math.max(cash,0)/exp).toLocaleString('cs-CZ',{maximumFractionDigits:1})+' měs.')+tr('Úroky pokryjí výdaje z',Math.round(year/12/exp*100)+' %'):''}${plan}</table></section>`;
+}
 function statTab(){
   const list=data.length?view():[],names=[...new Set(list.flatMap(e=>Object.keys(e.b)))],add={};
   for(const n of names)for(const m of moves(n,list))if(m.int!==null){
@@ -236,6 +282,7 @@ function statTab(){
   <section><h2>Poslední období (do ${day(last.d)})</h2><table>${tr('Vklad',sign(last.dep))}${tr('Úrok',sign(last.int))}</table></section>
   <section><h2>Vklad a úrok v čase</h2>${lines(rows.map(r=>[ms(r.d),r.dep,r.int]),'Vklad a úrok v čase')}<p>Každý bod je částka za období od předchozího záznamu.</p></section>
   <section><h2>Průměr za měsíc v čase</h2>${lines(avg,'Průměrný měsíční vklad a úrok')}<table>${tr('Průměrný vklad',sign(av[1]))}${tr('Průměrný úrok',sign(av[2]))}</table></section>
+  ${extra()}
   ${yoy()}
   <section><h2>Zajímavosti</h2><table>${tr('Vloženo celkem',sign(dep))}${tr('Úroky celkem',sign(int))}
   ${dep>0&&int>0?tr('Podíl úroků na přírůstku',Math.round(int/(dep+int)*100)+' %'):''}
@@ -273,7 +320,7 @@ function settings(){
   return `<div class="row"><h2 style="flex:1;margin:0">Nastavení</h2><button data-t="home" aria-label="Zavřít">✕</button></div>
   <section><h2>Vzhled</h2>${opt('auto','Podle telefonu')}${opt('light','Světlý')}${opt('dark','Tmavý')}<label class="row" style="min-height:44px"><span style="flex:1">Celá obrazovka (skryje obě lišty)</span><input type="checkbox" name="full" ${cfg.full?'checked':''} style="flex:none"></label><p>Barva: ${COL[cfg.color][0]}</p><div class="row" style="flex-wrap:wrap">${Object.entries(COL).map(([k,c])=>`<button data-c="${k}" aria-label="${c[0]}" aria-pressed="${cfg.color===k}" style="width:48px;height:48px;border-radius:24px;background:${c[3]};border:3px solid ${cfg.color===k?'var(--ink)':'var(--line)'}"></button>`).join('')}</div></section>
   <section><h2>Sekce na Přehledu</h2>${cfg.order.map((k,i)=>`<div class="row"><label style="min-height:44px;display:flex;align-items:center;gap:10px;flex:1"><input type="checkbox" data-sec="${k}" ${cfg.hidden.includes(k)?'':'checked'}>${SEC[k]}</label><button data-up="${k}" aria-label="Posunout nahoru: ${SEC[k]}" ${i?'':'disabled style="opacity:.35"'}>↑</button><button data-dn="${k}" aria-label="Posunout dolů: ${SEC[k]}" ${i<cfg.order.length-1?'':'disabled style="opacity:.35"'}>↓</button></div>`).join('')}<p>Celkový majetek se zobrazuje vždy.</p></section>
-  <p>Verze 13 · režim zobrazení: ${['fullscreen','standalone','minimal-ui','browser'].find(m=>window.matchMedia?.(`(display-mode: ${m})`).matches)||'neznámý'}</p>`;
+  <p>Verze 14 · režim zobrazení: ${['fullscreen','standalone','minimal-ui','browser'].find(m=>window.matchMedia?.(`(display-mode: ${m})`).matches)||'neznámý'}</p>`;
 }
 function home(){
   const head=`<div class="row"><h2 style="flex:1;margin:0">Přehled</h2><button data-t="set" aria-label="Nastavení" style="font-size:1.4rem;line-height:1">⚙︎</button></div>`;
@@ -444,6 +491,12 @@ document.addEventListener('click',e=>{
   if(!cfg.full||document.fullscreenElement||e.target.name==='full')return;
   document.documentElement.requestFullscreen?.({navigationUI:'hide'})?.catch(()=>{});
 },true);
+document.addEventListener('change',e=>{
+  const k=e.target.dataset?.goal;if(!k)return;
+  goals[k]=e.target.value;
+  try{localStorage.setItem(GOALS,JSON.stringify(goals))}catch(err){msg='Cíl se nepodařilo uložit.'}
+  render();
+});
 start();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
