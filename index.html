@@ -8,9 +8,9 @@
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#111111">
 <style>
-:root{--bg:#eef3f3;--card:#fff;--ink:#102a2e;--mut:#566e72;--line:#d3dfe0;--acc:#0b7a75;--on:#fff;--fc:#b4530f;--neg:#b3261e;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d1c1f;--card:#15292d;--ink:#e6f0f0;--mut:#9bb3b6;--line:#294247;--acc:#4cc3b8;--on:#06201e;--fc:#f0a060;--neg:#ff8a80;color-scheme:dark}}
-:root[data-theme=dark]{--bg:#0d1c1f;--card:#15292d;--ink:#e6f0f0;--mut:#9bb3b6;--line:#294247;--acc:#4cc3b8;--on:#06201e;--fc:#f0a060;--neg:#ff8a80;color-scheme:dark}
+:root{--bg:#f2f5f6;--card:#fff;--ink:#102a2e;--mut:#566e72;--line:#d3dfe0;--acc:#0b7a75;--on:#fff;--fc:#b4530f;--neg:#b3261e;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d1418;--card:#172126;--ink:#e6f0f0;--mut:#9bb3b6;--line:#294247;--acc:#4cc3b8;--on:#06201e;--fc:#f0a060;--neg:#ff8a80;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0d1418;--card:#172126;--ink:#e6f0f0;--mut:#9bb3b6;--line:#294247;--acc:#4cc3b8;--on:#06201e;--fc:#f0a060;--neg:#ff8a80;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 'IBM Plex Sans',system-ui,sans-serif}
@@ -41,6 +41,18 @@ svg [data-v]{cursor:pointer}
 nav{background:var(--bar,#111111);border-top:0}
 nav button,nav button[aria-current=true]{background:var(--bar,#111111);color:var(--bar-ink,#fff)}
 nav button[aria-current=true]{box-shadow:inset 0 3px var(--bar-ink,#fff)}
+section{border-radius:20px}
+.hero{background:linear-gradient(135deg,var(--bar),color-mix(in srgb,var(--bar) 75%,#5b7f95));color:var(--bar-ink);padding:18px}
+.hero h1{font-size:2.4rem}.hero svg{margin-top:10px;height:50px}
+.chip{display:inline-block;border:1px solid;border-radius:12px;padding:3px 10px;margin:4px 0}
+.seg{background:var(--card);border-radius:22px;padding:4px;margin-bottom:12px}.seg button{border:0;border-radius:18px}
+.tiles{display:flex;gap:8px;margin:8px 0}.tiles div{flex:1;background:var(--bg);border-radius:14px;padding:8px;font-size:.9rem}.tiles small,.tiles b{display:block}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+.acc{display:flex;align-items:center;gap:12px;padding:10px 0;margin:0;border-radius:0;border-bottom:1px solid var(--line)}
+.acc span.mid,.acc span.end{display:flex;flex-direction:column;gap:0;min-width:0}.acc .mid{flex:1}.acc .end{align-items:flex-end}
+.ava{flex:none;width:40px;height:40px;border-radius:14px;display:grid;place-items:center;font-style:normal;font-weight:700;color:var(--card)}
+nav .ic{width:24px;height:24px;margin:0 auto 2px;fill:none;stroke:currentColor;stroke-width:2}
+nav button{font-size:.85rem;padding:8px 4px}
 </style>
 </head>
 <body>
@@ -183,17 +195,20 @@ function trend(pts,names){
   ${pr?`<table><tr><td>Vklady a změny za ${months} měs.</td><td>${sign(end[2])}</td></tr><tr><td>Úroky za ${months} měs.</td><td>${sign(end[3])}</td></tr><tr><td>Odhad zůstatku</td><td><b>${kc(end[1])}</b></td></tr></table>
   <p>Složené úročení po měsících, sazba a průměry za poslední rok dat (čárkovaně). Bez daní navíc a změn sazeb.</p>`:'<p>Predikce se ukáže po druhém záznamu.</p>'}</section>`;
 }
-const filter=()=>`<div class="row">${[[3,'3 měsíce'],[12,'Rok'],[0,'Vše']].map(([p,t])=>`<button style="flex:1" class="${per===p?'pri':''}" data-p="${p}" aria-pressed="${per===p}">${t}</button>`).join('')}</div>`;
+const filter=()=>`<div class="row seg">${[[3,'3 měsíce'],[12,'Rok'],[0,'Vše']].map(([p,t])=>`<button style="flex:1" class="${per===p?'pri':''}" data-p="${p}" aria-pressed="${per===p}">${t}</button>`).join('')}</div>`;
 const points=list=>list.map(e=>[ms(e.d),sum(e)]);
+let pieMode='bal';
 function pie(l){
-  const a=Object.entries(l.b).filter(x=>x[1]>0).sort((x,y)=>y[1]-x[1]),total=a.reduce((s,x)=>s+x[1],0);
-  if(!a.length)return '';
   const C=['#0b9a92','#e07b24','#5b7fd1','#c2528b','#7a9e2f','#8d6bc9','#c9a227','#6b8a93'];
+  const all=Object.keys(l.b).map((n,i)=>{const o=stats(n);return {n,c:C[i%C.length],v:pieMode==='bal'?l.b[n]:pieMode==='dep'?o.dep:earns(n)?o.int:0}}).sort((a,b)=>b.v-a.v);
+  const total=all.reduce((a,x)=>a+Math.max(x.v,0),0);
   let at=25;
-  const parts=a.map(([n,v],i)=>{const p=v/total*100,c=C[i%C.length],o=at;at-=p;
-    return {n,v,p,c,s:`<circle r="15.915" cx="21" cy="21" fill="none" stroke="${c}" stroke-width="9" stroke-dasharray="${p} ${100-p}" stroke-dashoffset="${o}"/>`}});
-  return `<section><h2>Rozložení účtů k ${day(l.d)}</h2><svg viewBox="0 0 42 42" style="max-width:220px;margin:0 auto 10px" role="img" aria-label="Koláčový graf zůstatků">${parts.map(x=>x.s).join('')}</svg>
-  <table>${parts.map(x=>`<tr><td><span style="color:${x.c}">●</span> ${esc(x.n)}</td><td>${kc(x.v)}</td><td>${Math.round(x.p)} %</td></tr>`).join('')}</table>${Object.values(l.b).some(v=>v<0)?'<p>Dluhy v grafu nejsou.</p>':''}</section>`;
+  const arcs=all.filter(x=>x.v>0).map(x=>{const p=x.v/total*100,o=at;at-=p;return `<circle r="15.915" cx="21" cy="21" fill="none" stroke="${x.c}" stroke-width="7" stroke-dasharray="${p} ${100-p}" stroke-dashoffset="${o}"/>`}).join('');
+  const neg=all.some(x=>x.v<0);
+  return `<section><h2>Rozložení účtů</h2><div class="row seg" style="background:var(--bg)">${[['bal','Stav'],['dep','Vklady'],['int','Úroky']].map(([k,t])=>`<button style="flex:1" class="${pieMode===k?'pri':''}" data-pie="${k}" aria-pressed="${pieMode===k}">${t}</button>`).join('')}</div>
+  ${total?`<svg viewBox="0 0 42 42" style="max-width:220px;margin:0 auto 10px" role="img" aria-label="Koláčový graf účtů">${arcs}<text x="21" y="22" text-anchor="middle" style="font-size:3.4px;font-weight:700;fill:var(--ink)">${kc(total)}</text></svg>`:'<p>V tomto období tu nejsou žádné kladné částky.</p>'}
+  <table>${all.map(x=>`<tr><td><span style="color:${x.c}">●</span> ${esc(x.n)}</td><td class="${x.v<0?'neg':''}">${pieMode==='bal'?kc(x.v):sign(x.v)}</td><td>${x.v>0?Math.round(x.v/total*100)+' %':'–'}</td></tr>`).join('')}</table>
+  <p>${pieMode==='bal'?'Stav k '+day(l.d)+'.':'Za období zvolené filtrem.'}${neg?' Záporné částky jsou jen v seznamu, součet v grafu je nezahrnuje.':''}</p></section>`;
 }
 function perf(l){
   const a=Object.keys(l.b).filter(earns).map(n=>({n,o:stats(n)})).filter(x=>x.o.w>0).map(x=>({...x,r:x.o.int/x.o.w*100})).sort((x,y)=>y.r-x.r);
@@ -278,8 +293,8 @@ function delta(){
   const span=(ms(l.d)-ms(data[0].d))/MO,diff=data.length>2&&days>0?ch/(days/30.4375)-(sum(l)-sum(data[0]))/span:null;
   return `<section><h2>Od minulého záznamu</h2><p>${day(p.d)} → ${day(l.d)} (dní: ${days})</p>
   <p><b style="font-size:1.4rem;color:${col(ch)}">${sign(ch)}</b>${sum(p)>0?' ('+(ch>0?'+':'')+(ch/sum(p)*100).toLocaleString('cs-CZ',{maximumFractionDigits:1})+' %)':''}</p>
-  <table>${tr('Vklady',sign(dep))}${tr('Úroky',sign(int))}${tr('Ostatní pohyby',sign(ch-dep-int))}</table>
-  <table><tr><th>Účet</th><th>Změna</th><th>Vklad</th><th>Úrok</th></tr>${rows.map(r=>`<tr><td><span style="color:${col(r.ch)}">${r.ch<0?'▼':r.ch>0?'▲':'•'}</span> ${esc(r.n)}</td><td>${sign(r.ch)}</td><td>${r.dep?sign(r.dep):'–'}</td><td>${r.int===null?'–':sign(r.int)}</td></tr>`).join('')}</table>
+  <div class="tiles">${[['Vklady',dep],['Úroky',int],['Ostatní',ch-dep-int]].map(([t,v])=>`<div><small>${t}</small><b class="${v<0?'neg':''}">${sign(v)}</b></div>`).join('')}</div>
+  <details><summary>Změny po účtech</summary><table><tr><th>Účet</th><th>Změna</th><th>Vklad</th><th>Úrok</th></tr>${rows.map(r=>`<tr><td><span style="color:${col(r.ch)}">${r.ch<0?'▼':r.ch>0?'▲':'•'}</span> ${esc(r.n)}</td><td>${sign(r.ch)}</td><td>${r.dep?sign(r.dep):'–'}</td><td>${r.int===null?'–':sign(r.int)}</td></tr>`).join('')}</table></details>
   ${diff===null?'':`<p>V přepočtu na měsíc o ${kc(Math.abs(diff))} ${diff>=0?'lepší':'horší'} než váš průměr.</p>`}</section>`;
 }
 function statTab(){
@@ -311,7 +326,7 @@ function statRaw(){
   ${left?tr('Další meta '+kc(goal),'asi za '+left+' měs.'):''}</table></section>`;
 }
 const STAT=['Poslední období','Vklad a úrok v čase','Průměr za měsíc v čase','Váš majetek v číslech','Milníky','Složení majetku v čase','Rezerva a cíl','Meziroční srovnání','Zajímavosti'];
-const SEC={delta:'Od minulého záznamu',filter:'Filtr období',trend:'Vývoj a predikce',pie:'Rozložení účtů (koláč)',cards:'Karty účtů'};
+const SEC={filter:'Filtr období',delta:'Od minulého záznamu',cards:'Karty účtů',trend:'Vývoj a predikce',pie:'Rozložení účtů (koláč)'};
 const COL={black:['Černá','#1f1f1f','#e6e6e6','#111111','#fff'],darkgreen:['Tmavě zelená','#1b5e20','#81c784','#14461a','#fff'],beige:['Béžová','#7a6240','#dcc9a3','#e3d3b1','#1a1a1a'],brown:['Hnědá','#6d4428','#d2a27e','#5d3a22','#fff'],teal:['Zelená','#0b7a75','#4cc3b8','#0b7a75','#fff'],blue:['Modrá','#2f5fb3','#8db4ff','#2f5fb3','#fff'],violet:['Fialová','#6b4aa8','#bda4f0','#6b4aa8','#fff'],orange:['Oranžová','#a24a0b','#f0a060','#a24a0b','#fff'],yellow:['Žlutá','#806200','#ffd54a','#f5c400','#1a1a1a'],gray:['Šedá','#546066','#b6c2c8','#546066','#fff']};
 const CFG='mojefinance-cfg';
 let cfg={mode:'auto',color:'black',full:false,order:Object.keys(SEC),hidden:[],statHidden:[]};
@@ -322,7 +337,7 @@ try{
     if(['auto','light','dark'].includes(c.mode))cfg.mode=c.mode;
     if(Object.hasOwn(COL,c.color))cfg.color=c.color;
     const o=(c.order||[]).filter(k=>Object.hasOwn(SEC,k));
-    cfg.order=[...new Set([...(o.includes('delta')?[]:['delta']),...o,...cfg.order])];cfg.statHidden=(c.statHidden||[]).filter(k=>STAT.includes(k));cfg.hidden=(c.hidden||[]).filter(k=>Object.hasOwn(SEC,k));
+    if(c.v===2)cfg.order=[...new Set([...o,...cfg.order])];cfg.statHidden=(c.statHidden||[]).filter(k=>STAT.includes(k));cfg.hidden=(c.hidden||[]).filter(k=>Object.hasOwn(SEC,k));
   }
 }catch(e){}
 const darkQ=window.matchMedia?.('(prefers-color-scheme: dark)');
@@ -334,7 +349,7 @@ function theme(){
   r.style.setProperty('--bar',COL[cfg.color][3]);r.style.setProperty('--bar-ink',COL[cfg.color][4]);
   r.style.setProperty('--fc',COL[['orange','yellow','beige','brown'].includes(cfg.color)?'blue':'orange'][dark?2:1]);
 }
-function saveCfg(){theme();try{localStorage.setItem(CFG,JSON.stringify({...cfg,immersive:cfg.full}))}catch(e){msg='Nastavení se nepodařilo uložit.'}}
+function saveCfg(){theme();try{localStorage.setItem(CFG,JSON.stringify({...cfg,immersive:cfg.full,v:2}))}catch(e){msg='Nastavení se nepodařilo uložit.'}}
 theme();darkQ?.addEventListener?.('change',theme);
 function settings(){
   const opt=(k,t)=>`<label class="row" style="min-height:44px"><span style="flex:1">${t}</span><input type="radio" name="mode" value="${k}" ${cfg.mode===k?'checked':''} style="flex:none"></label>`;
@@ -342,7 +357,7 @@ function settings(){
   <section><h2>Vzhled</h2>${opt('auto','Podle telefonu')}${opt('light','Světlý')}${opt('dark','Tmavý')}<label class="row" style="min-height:44px"><span style="flex:1">Celá obrazovka (skryje obě lišty)</span><input type="checkbox" name="full" ${cfg.full?'checked':''} style="flex:none"></label><p>Barva: ${COL[cfg.color][0]}</p><div class="row" style="flex-wrap:wrap">${Object.entries(COL).map(([k,c])=>`<button data-c="${k}" aria-label="${c[0]}" aria-pressed="${cfg.color===k}" style="width:48px;height:48px;border-radius:24px;background:${c[3]};border:3px solid ${cfg.color===k?'var(--ink)':'var(--line)'}"></button>`).join('')}</div></section>
   <section><h2>Sekce na Přehledu</h2>${cfg.order.map((k,i)=>`<div class="row"><label style="min-height:44px;display:flex;align-items:center;gap:10px;flex:1"><input type="checkbox" data-sec="${k}" ${cfg.hidden.includes(k)?'':'checked'}>${SEC[k]}</label><button data-up="${k}" aria-label="Posunout nahoru: ${SEC[k]}" ${i?'':'disabled style="opacity:.35"'}>↑</button><button data-dn="${k}" aria-label="Posunout dolů: ${SEC[k]}" ${i<cfg.order.length-1?'':'disabled style="opacity:.35"'}>↓</button></div>`).join('')}<p>Celkový majetek se zobrazuje vždy.</p></section>
   <section><h2>Sekce na Statistikách</h2>${STAT.map(k=>`<label style="min-height:44px;display:flex;align-items:center;gap:10px"><input type="checkbox" data-stat="${k}" ${cfg.statHidden.includes(k)?'':'checked'}>${k}</label>`).join('')}</section>
-  <p>Verze 15 · režim zobrazení: ${['fullscreen','standalone','minimal-ui','browser'].find(m=>window.matchMedia?.(`(display-mode: ${m})`).matches)||'neznámý'}</p>`;
+  <p>Verze 17 · režim zobrazení: ${['fullscreen','standalone','minimal-ui','browser'].find(m=>window.matchMedia?.(`(display-mode: ${m})`).matches)||'neznámý'}</p>`;
 }
 function home(){
   const head=`<div class="row"><h2 style="flex:1;margin:0">Přehled</h2><button data-t="set" aria-label="Nastavení" style="font-size:1.4rem;line-height:1">⚙︎</button></div>`;
@@ -352,11 +367,11 @@ function home(){
   const pos=Object.values(l.b).reduce((a,v)=>a+Math.max(v,0),0)||1;
   const int=Object.keys(l.b).filter(earns).reduce((a,n)=>a+stats(n).int,0);
   const parts_={delta,filter,trend:()=>trend(points(list),Object.keys(l.b)),pie:()=>pie(l),
-  cards:()=>Object.entries(l.b).sort((a,b)=>b[1]-a[1]).map(([n,v])=>{const o=stats(n);return `<button class="acc" data-a="${esc(n)}"><span><b>${esc(n)}</b><b class="${v<0?'neg':''}">${kc(v)}</b></span>
-  <span><small>${TYPES[type(n)]}, ${Math.round(Math.max(v,0)/pos*100)} % majetku</small><small>${o.ch===null?'':sign(o.ch)}</small></span>
-  ${earns(n)&&o.n?`<span><small>Úrok ${sign(o.int)}</small><small>${o.rate}</small></span>`:''}<i class="bar" style="width:${Math.max(v,0)/pos*100}%"></i></button>`}).join('')};
-  const html=head+`<section><p>Celkem k ${day(l.d)}</p><h1>${kc(sum(l))}</h1>
-  ${list.length>1?`<p class="${ch<0?'neg':''}">${sign(ch)} od ${day(list[0].d)}</p><p>Z toho úrok a výnosy: ${sign(int)}</p>`:''}</section>`
+  cards:()=>'<section><h2>Účty</h2>'+Object.entries(l.b).sort((a,b)=>b[1]-a[1]).map(([n,v])=>{const o=stats(n),k=type(n);return `<button class="acc" data-a="${esc(n)}"><i class="ava" style="background:var(${{bezny:'--mut',sporici:'--acc',investice:'--fc',dluh:'--neg'}[k]})">${esc(n.charAt(0).toUpperCase())}</i><span class="mid"><b>${esc(n)}</b><small>${TYPES[k]} · ${Math.round(Math.max(v,0)/pos*100)} %${earns(n)&&o.rate?' · '+o.rate:''}</small></span><span class="end"><b class="${v<0?'neg':''}">${kc(v)}</b><small class="${o.ch<0?'neg':''}">${o.ch===null?'':sign(o.ch)}</small></span></button>`}).join('')+'</section>'};
+  const pts=list.map(sum),lo=Math.min(...pts),hi=Math.max(...pts);
+  const spark=pts.length>1?`<svg viewBox="0 0 320 50" aria-hidden="true"><polyline fill="none" stroke="var(--bar-ink)" stroke-width="3" points="${pts.map((v,i)=>i*320/(pts.length-1)+','+(45-(v-lo)/(hi-lo||1)*40)).join(' ')}"/></svg>`:'';
+  const html=head+`<section class="hero"><div>Celkem k ${day(l.d)}</div><h1>${kc(sum(l))}</h1>
+  ${pts.length>1?`<div class="chip">${ch<0?'▼':'▲'} ${sign(ch)} od ${day(list[0].d)}</div><div>Z toho úroky: ${sign(int)}</div>`:''}${spark}</section>`
   +cfg.order.filter(k=>!cfg.hidden.includes(k)).map(k=>parts_[k]()).join('');
   per=was;return html;
 }
@@ -423,7 +438,7 @@ function hist(){
 function render(){
   if(!ready)return;
   $('#app').innerHTML=(msg?`<section class="neg">${esc(msg)}</section>`:'')+(tab==='home'?migration()+home():tab==='set'?settings():tab==='acc'?detail():tab==='stat'?statTab():tab==='add'?add()+hist()+backup():'<button class="pri" data-t="add" style="margin-bottom:12px">+ Nový záznam</button>'+hist()+backup());
-  $('#nav').innerHTML=[['home','Přehled'],['stat','Statistiky'],['hist','Historie']].map(([k,n])=>`<button data-t="${k}" aria-current="${tab===k||tab==='add'&&k==='hist'||(tab==='acc'||tab==='set')&&k==='home'}">${n}</button>`).join('');
+  $('#nav').innerHTML=[['home','Přehled'],['stat','Statistiky'],['hist','Historie']].map(([k,n])=>`<button data-t="${k}" aria-current="${tab===k||tab==='add'&&k==='hist'||(tab==='acc'||tab==='set')&&k==='home'}">${`<svg class="ic" aria-hidden="true" viewBox="0 0 24 24">${{home:'<path d="M4 11l8-7 8 7v9H4z"/>',stat:'<path d="M5 20V10M12 20V4M19 20v-7"/>',hist:'<circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/>'}[k]}</svg>`}${n}</button>`).join('');
 }
 
 async function save(){
@@ -457,6 +472,7 @@ document.addEventListener('click',async e=>{
   else if(s.a!==undefined){sel=s.a;tab='acc';history.pushState({acc:1},'');scrollTo(0,0)}
   else if(s.c){cfg.color=s.c;saveCfg()}
   else if(s.up||s.dn){const a=cfg.order,i=a.indexOf(s.up||s.dn),j=i+(s.up?-1:1);if(a[j]){[a[i],a[j]]=[a[j],a[i]];saveCfg()}}
+  else if(s.pie)pieMode=s.pie;
   else if(s.g!==undefined)parts=s.g==='1';
   else if(s.p!==undefined)per=+s.p;
   else if(s.e){newDraft(data.find(x=>x.d===s.e));tab='add';scrollTo(0,0)}
